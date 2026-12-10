@@ -1,0 +1,20 @@
+{
+  "services": [
+    {"name": "IT outsourcing", "keywords": ["it outsourcing", "managed it", "it services", "managed services", "it support"], "naics": "5415 Computer systems design and related services", "nace": "J62 Computer programming, consultancy", "isic": "6209 Other IT service activities", "default_method": "bottom_up"},
+    {"name": "Payroll & HR outsourcing", "keywords": ["payroll", "hr outsourcing", "human resources"], "naics": "5416/5614 Business support services", "nace": "N78 Employment activities", "isic": "7830 Human resources provision", "default_method": "bottom_up"},
+    {"name": "Contract cleaning & facility services", "keywords": ["cleaning", "janitorial", "facility services", "facilities"], "naics": "5617 Services to buildings", "nace": "N81 Services to buildings", "isic": "8129 Other cleaning activities", "default_method": "bottom_up"},
+    {"name": "Third-party logistics (3PL)", "keywords": ["logistics", "3pl", "freight", "warehousing"], "naics": "4931/488 Warehousing & logistics support", "nace": "H52 Warehousing and support", "isic": "5229 Other transport support", "default_method": "volume"},
+    {"name": "Recruitment & staffing", "keywords": ["recruitment", "staffing", "recruiting"], "naics": "5613 Employment services", "nace": "N78 Employment activities", "isic": "7810 Employment placement", "default_method": "volume"},
+    {"name": "Outsourced tea products", "keywords": ["tea", "chai", "contract tea", "private label tea"], "naics": "311920 Coffee and tea manufacturing", "nace": "C10.83 Processing of tea and coffee", "isic": "1079 Other food products", "default_method": "top_down"}
+  ],
+  "customer_industries": [
+    {"name": "Healthcare", "keywords": ["healthcare", "health care", "hospital", "clinic", "medical", "providers"], "naics": "62 Health care and social assistance", "nace": "Q Human health and social work", "isic": "Q Human health and social work activities"},
+    {"name": "Financial services", "keywords": ["bank", "financial", "insurance", "fintech"], "naics": "52 Finance and insurance", "nace": "K Financial and insurance", "isic": "K Financial and insurance activities"},
+    {"name": "Retail", "keywords": ["retail", "stores", "e-commerce", "ecommerce"], "naics": "44-45 Retail trade", "nace": "G47 Retail trade", "isic": "G47 Retail trade"},
+    {"name": "Manufacturing", "keywords": ["manufactur", "factory", "factories"], "naics": "31-33 Manufacturing", "nace": "C Manufacturing", "isic": "C Manufacturing"},
+    {"name": "Hospitality & foodservice", "keywords": ["hotel", "restaurant", "foodservice", "cafe", "hospitality"], "naics": "72 Accommodation and food services", "nace": "I Accommodation and food", "isic": "I Accommodation and food service"},
+    {"name": "Education", "keywords": ["school", "university", "education", "college"], "naics": "61 Educational services", "nace": "P Education", "isic": "P Education"},
+    {"name": "All industries", "keywords": ["all industries", "cross-industry"], "naics": "00 All sectors", "nace": "All NACE sections", "isic": "All ISIC sections"}
+  ],
+  "segment_labels": ["SMEs (10-249 employees)", "Small businesses (1-9 employees)", "Mid-market (250-999 employees)", "Large enterprises (1,000+ employees)", "All sizes"]
+}

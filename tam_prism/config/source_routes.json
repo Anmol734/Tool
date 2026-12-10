@@ -1,0 +1,33 @@
+{
+  "us": {
+    "label": "United States",
+    "preferred": ["US Census Bureau (County Business Patterns, SUSB)", "BLS", "BEA", "IRS", "SEC filings"],
+    "optional_connector": "TAM Tool MCP (optional, user-scoped OAuth)",
+    "fallback": "Use state/CBSA-compatible datasets where available; label national allocation proxies.",
+    "adapters": ["census_cbp", "worldbank"]
+  },
+  "eu": {
+    "label": "European Union",
+    "preferred": ["Eurostat", "National statistical offices", "ECB", "Industry associations"],
+    "fallback": "Preserve original NACE code and mapping quality.",
+    "adapters": ["worldbank"]
+  },
+  "uk": {
+    "label": "United Kingdom",
+    "preferred": ["ONS", "Companies House", "Government surveys"],
+    "fallback": "Do not assume EU series remain definitionally identical.",
+    "adapters": ["worldbank"]
+  },
+  "india": {
+    "label": "India",
+    "preferred": ["MoSPI", "RBI", "data.gov.in", "Ministry and regulator datasets"],
+    "fallback": "Document state-level coverage and fiscal/calendar year alignment.",
+    "adapters": ["worldbank"]
+  },
+  "global": {
+    "label": "Other / global",
+    "preferred": ["World Bank", "UN", "ILOSTAT", "OECD", "National agencies"],
+    "fallback": "Use macro data as context; do not imply it supplies service-spend benchmarks.",
+    "adapters": ["worldbank"]
+  }
+}
