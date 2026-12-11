@@ -82,35 +82,42 @@ def render(m: dict) -> None:
                 st.markdown(f"<div class='dec'><span class='num'>{i}</span><span>{html.escape(d)}</span></div>", unsafe_allow_html=True)
         st.write("")
 
-        # release gate: exports only after the gate is satisfied and the version is published
-        if not m.get("published"):
+        # Exports unlock once a base TAM is calculated. Publish remains the official release step.
+        if p["base"] is None:
+            st.error("Export needs a calculated base TAM. Resolve missing inputs first: " + "; ".join(p["missing"][:4]))
+        elif not m.get("published"):
             if gate["blockers"]:
-                st.error("Export is locked: " + "; ".join(f["title"] for f in gate["blockers"]) + ". Resolve these in Validation.")
+                st.warning("Draft export available. Official publish is blocked: "
+                           + "; ".join(f["title"] for f in gate["blockers"]) + ".")
                 st.button("Open Validation", on_click=_goto_validation, key=state.k("ex_goval"))
             elif gate["pending"]:
-                st.warning(f"Export is locked: {len(gate['pending'])} review(s) need acknowledgement in Validation.")
+                st.info(f"Draft export available. {len(gate['pending'])} review(s) still need acknowledgement before publish.")
                 st.button("Open Validation", on_click=_goto_validation, key=state.k("ex_goval2"))
             else:
-                st.info("All checks passed. Publish this version to unlock the exports.")
+                st.info("Draft export available. Publish this version to stamp an official release.")
                 st.button("Publish this version", type="primary", on_click=_publish, key=state.k("ex_pub"))
         else:
             pub = m["published"]
             st.success(f"Published v{pub['version']} • checksum {pub['checksum']} • {pub['published_at']}")
 
-        locked = not m.get("published")
+        locked = p["base"] is None
         c1, c2, c3 = st.columns(3, vertical_alignment="center")
         pdf = executive_brief.brief_pdf(m, p) if not locked else None
         with c1, st.container(key="exp_primary"):
             if pdf:
-                st.download_button("Export one-page brief", pdf, "tam_prism_brief.pdf", "application/pdf", disabled=locked, key=state.k("dl_pdf"))
+                st.download_button("Export one-page brief", pdf, "tam_prism_brief.pdf", "application/pdf",
+                                   key=state.k("dl_pdf"))
             else:
-                st.download_button("Export one-page brief", executive_brief.brief_html(m, p) if not locked else "", "tam_prism_brief.html",
-                                   "text/html", disabled=locked, key=state.k("dl_html"))
+                st.download_button("Export one-page brief",
+                                   executive_brief.brief_html(m, p) if not locked else "",
+                                   "tam_prism_brief.html", "text/html", disabled=locked, key=state.k("dl_html"))
         with c2, st.container(key="exp_csv"):
-            st.download_button("Download calculation CSV", export_ledger.to_csv_bytes(export_ledger.ledger_df(m), p["illustrative"]) if not locked else "",
+            st.download_button("Download calculation CSV",
+                               export_ledger.to_csv_bytes(export_ledger.ledger_df(m), p["illustrative"]) if not locked else "",
                                "tam_prism_calculation_ledger.csv", "text/csv", disabled=locked, key=state.k("dl_csv"))
         with c3, st.container(key="exp_reg"):
-            st.download_button("Open source register", export_ledger.to_csv_bytes(export_ledger.source_register_df(m), p["illustrative"]) if not locked else "",
+            st.download_button("Open source register",
+                               export_ledger.to_csv_bytes(export_ledger.source_register_df(m), p["illustrative"]) if not locked else "",
                                "tam_prism_source_register.csv", "text/csv", disabled=locked, key=state.k("dl_reg"))
     with st.expander("Source register"):
         st.dataframe(export_ledger.source_register_df(m)[["label", "segment", "value", "unit", "data_year", "publisher", "url", "evidence_class",

@@ -31,7 +31,7 @@ Deep links: `?step=1` … `?step=7` open a given panel.
 4. **Calculation**: the formula shown is generated from the same method spec Python executes. Reproduce one line of the math.
 5. **Scenarios**: edit drivers (Low/Base/High), watch the totals move instantly; compare the independent benchmark; see sensitivity and a delta explanation.
 6. **Validation**: blockers vs reviews, four-component evidence score, release gate. Acknowledge reviews, then publish.
-7. **Executive Insights**: 30-second view; exports unlock only after publishing.
+7. **Executive Insights**: 30-second view; PDF/CSV exports unlock once a base TAM is calculated (draft until published).
 
 ## Data honesty
 
