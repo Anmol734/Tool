@@ -12,10 +12,15 @@ DEMO_BRIEF = "Size annual outsourced IT services for healthcare SMEs in Californ
 
 
 def new_market(**kw) -> dict:
-    m = {"brief": "", "service": "", "customer_industry": "", "country": "United States", "region": "",
+    m = {"brief": "", "service": "", "customer_industry": "", "country": "", "region": "",
          "segment_label": "", "year": dt.date.today().year, "currency": "USD", "boundary": "TAM", "method_choice": "auto"}
     m.update(kw)
     return m
+
+
+def new_direction() -> dict:
+    """Optional steering for Ollama. Empty means 'no extra direction', not 'invent the inputs'."""
+    return {"links": "", "industries": "", "focus": "", "notes": ""}
 
 
 def new_model() -> dict:
@@ -24,6 +29,7 @@ def new_model() -> dict:
         "segments": [], "overlap": {"cross_membership_pct": 0.0, "threshold_pct": 3.0, "dedup_rule": "", "parent_universe": None},
         "evidence": {}, "scenarios": scenarios.default_scenarios(), "baseline": None, "benchmark": None,
         "acks": {}, "published": None, "illustrative": False, "classification": {}, "log": [],
+        "direction": new_direction(),
     }
     ensure_slots(model)
     model["baseline"] = copy.deepcopy(model["scenarios"]["Base"])
@@ -66,6 +72,13 @@ def ensure_slots(model: dict) -> None:
             review_status="approved" if usd else "pending")
         rec["fx_for"] = cur
         model["evidence"][mid] = rec
+    if model["market"].get("boundary") == "SOM":
+        mid = calc.metric_id("obtainable_share", calc.MARKET_UNIT)
+        if mid not in model["evidence"]:
+            model["evidence"][mid] = make_record(
+                mid, "obtainable_share", "Obtainable share", None, "share",
+                geography=geo, currency="",
+                extraction_note="Share of the sized market this offer can capture. Required only for SOM.")
 
 
 def scope_sig(market: dict, metric: str) -> str:
@@ -96,6 +109,8 @@ def mark_stale(model: dict, changed: list[str]) -> list[str]:
 def required_for_model(model: dict) -> list[str]:
     spec = calc.spec_for(model["method"])
     ids = [calc.metric_id(t["key"], u) for u in calc.units_for(spec, model) for t in calc.active_terms(spec, model)]
+    if model["market"].get("boundary") == "SOM":
+        ids.append(calc.metric_id("obtainable_share", calc.MARKET_UNIT))
     return ids + [calc.metric_id("inflation", calc.MARKET_UNIT), calc.metric_id("fx", calc.MARKET_UNIT)]
 
 

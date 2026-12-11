@@ -13,25 +13,41 @@ from .evidence import EVIDENCE_CLASSES, WEAK_CLASSES, evidence_quality
 PASS, REVIEW, BLOCKER = "PASS", "REVIEW", "BLOCKER"
 
 
+def _blocks_completion(model: dict, rec: dict) -> bool:
+    """Inflation is required only to restate an older price. USD needs no exchange rate."""
+    if rec["metric"] == "fx" and model["market"].get("currency", "USD") == "USD":
+        return False
+    if rec["metric"] != "inflation":
+        return True
+    year = int(model["market"]["year"])
+    monetary = {t["key"] for t in calc.spec_for(model["method"])["terms"] if t.get("monetary")}
+    for other in model["evidence"].values():
+        if other.get("metric") in monetary and other.get("value") is not None and other.get("data_year"):
+            if int(other["data_year"]) < year:
+                return True
+    return False
+
+
 # ---------------------------------------------------------------- Market Explorer: definition quality
 def definition_quality(model: dict) -> list[dict]:
     m = model["market"]
     rep = segmentation.overlap_report(model) if model["segments"] else None
     items = []
     svc = (m.get("service") or "").strip()
-    items.append({"label": "Service scope", "value": "Explicit" if len(svc) >= 4 else "Missing", "ok": len(svc) >= 4})
+    items.append({"label": "Service", "value": svc if len(svc) >= 4 else "—", "ok": len(svc) >= 4})
     ind = (m.get("customer_industry") or "").strip()
     sep = bool(ind) and bool(svc) and ind.lower() != svc.lower()
-    items.append({"label": "Buyer vs service industry", "value": "Separated" if sep else "Not separated", "ok": sep})
-    level = "State / region" if m.get("region") else "Country"
-    items.append({"label": "Geographic level", "value": level.split(" ")[0], "ok": bool(m.get("country")), "tone": "blue"})
+    items.append({"label": "Industry", "value": ind if sep else "—", "ok": sep})
+    geo = (m.get("region") or m.get("country") or "").strip()
+    items.append({"label": "Geography", "value": geo or "—", "ok": bool(m.get("country")), "tone": "blue"})
+    seg = (m.get("segment_label") or "").strip()
     if rep is None:
-        items.append({"label": "Segment definition", "value": "No segments yet", "ok": bool(m.get("segment_label"))})
+        items.append({"label": "Segment", "value": seg or "—", "ok": bool(seg)})
     else:
-        items.append({"label": "Segment definition", "value": "No overlap detected" if not rep["blocked"] else "Overlap detected",
+        items.append({"label": "Segment", "value": "Overlap" if rep["blocked"] else (seg or "Set"),
                       "ok": not rep["blocked"]})
-    items.append({"label": "TAM/SAM/SOM", "value": f"{m.get('boundary', 'TAM')} selected", "ok": bool(m.get("boundary")), "tone": "blue"})
-    items.append({"label": "Base year & currency", "value": f"{m.get('year')} · {m.get('currency')}",
+    items.append({"label": "Boundary", "value": m.get("boundary") or "—", "ok": bool(m.get("boundary")), "tone": "blue"})
+    items.append({"label": "Year", "value": f"{m.get('year')} · {m.get('currency')}" if m.get("year") else "—",
                   "ok": bool(m.get("year") and m.get("currency")), "tone": "blue"})
     return items
 
@@ -72,7 +88,7 @@ def run_rules(model: dict) -> list[dict]:
         out.append(_f("boundary", "Market boundary", "Incomplete: " + ", ".join(gaps), BLOCKER))
     if not model["segments"] and spec["aggregation"] == "segments":
         out.append(_f("segments", "Segments defined", "No customer segments have been defined.", BLOCKER))
-    missing = [r for r in recs if r["value"] is None]
+    missing = [r for r in recs if r["value"] is None and _blocks_completion(model, r)]
     if missing:
         out.append(_f("missing", "Required inputs", "Missing: " + ", ".join(f"{r['label']} [{r['segment']}]" for r in missing[:6])
                       + (" …" if len(missing) > 6 else "") + ". Missing is never treated as zero.", BLOCKER))

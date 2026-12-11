@@ -69,7 +69,39 @@ def explain_assumption(rec: dict, use_llm: bool, model_name: str) -> tuple[str, 
     return template, "Template text (no local model in use)."
 
 
+def _research_again(m: dict) -> None:
+    locked = state.researching()
+    st.button("Research again", type="primary", disabled=locked, key=state.k("research_again"),
+              on_click=state.begin_research, args=("claude",))
+
+
+def _saved_research(m: dict) -> None:
+    log = m.get("research_log") or {}
+    mk = m["market"]
+    with st.container(key="card_saved"):
+        theme.card_title("Result")
+        if mk.get("service") and mk.get("customer_industry"):
+            st.caption(f"{mk['service']} · {mk['customer_industry']} · {mdl.geo_label(mk)} · {mk.get('year')} · {mk.get('boundary', 'TAM')}")
+        if log:
+            boundary = mk.get("boundary", "TAM")
+            result = calc.calculate(m, m["scenarios"]["Base"])
+            if log.get("saved"):
+                st.markdown(
+                    f"<div style='font-size:13px;font-weight:800;letter-spacing:.4px;color:{theme.MUTED}'>{html.escape(boundary)}</div>"
+                    f"<div style='font-size:32px;font-weight:800;color:{theme.TEAL};margin:2px 0 6px 0'>{calc.money(result['total'])}</div>",
+                    unsafe_allow_html=True)
+            if log.get("error"):
+                st.markdown(f"<div class='warnbox'>{html.escape(log['error'])}</div>", unsafe_allow_html=True)
+            elif result["missing"]:
+                st.caption("; ".join(result["missing"][:6]))
+            for line in log.get("saved") or []:
+                st.caption(line)
+        _research_again(m)
+
+
 def render(m: dict) -> None:
+    _saved_research(m)
+    st.write("")
     tasks = research_planner.build_plan(m)
     left, right = st.columns([1.55, 1], gap="medium")
     ids = [t["id"] for t in tasks]
@@ -78,7 +110,7 @@ def render(m: dict) -> None:
         sel = ids[0]
 
     with left, st.container(key="card_queue"):
-        theme.card_title("Research queue", "Each required input becomes a traceable research task")
+        theme.card_title("Inputs")
         h = st.columns([2.3, 1.6, 1.05, 0.95, 1.25])
         for col, t in zip(h, ["Input", "Best source", "Status", "Quality", ""]):
             col.markdown(f"<span class='th'>{t}</span>", unsafe_allow_html=True)
@@ -87,101 +119,113 @@ def render(m: dict) -> None:
                 c = st.columns([2.3, 1.6, 1.05, 0.95, 1.25], vertical_alignment="center")
                 years = sorted({str(r.get("data_year")) for r in t["records"] if r.get("data_year")})
                 stale = any(mdl.is_stale(m, r) for r in t["records"])
-                c[0].markdown(f"<div class='rowtitle'>{html.escape(t['title'])}</div><div class='sm'>"
-                              f"{'data year ' + '/'.join(years) if years else 'no data yet'} • geography • unit"
-                              f"{' • <b style=color:#D94B4B>STALE</b>' if stale else ''}</div>", unsafe_allow_html=True)
+                meta = []
+                if years:
+                    meta.append("/".join(years))
+                if stale:
+                    meta.append("<b style='color:#D94B4B'>Stale</b>")
+                c[0].markdown(f"<div class='rowtitle'>{html.escape(t['title'])}</div>"
+                              + (f"<div class='sm'>{' · '.join(meta)}</div>" if meta else ""),
+                              unsafe_allow_html=True)
                 c[1].markdown(f"<span style='font-size:14px'>{html.escape(t['best_source'])}</span>", unsafe_allow_html=True)
                 c[2].markdown(theme.pill(t["status"]), unsafe_allow_html=True)
                 q = t["quality"]
-                color = {"High": theme.GREEN, "Moderate": theme.AMBER}.get(q, theme.RED)
-                c[3].markdown(f"<b style='color:{color}'>{q}</b>", unsafe_allow_html=True)
+                if q == "None":
+                    c[3].markdown(f"<b style='color:{theme.MUTED}'>—</b>", unsafe_allow_html=True)
+                else:
+                    color = {"High": theme.GREEN, "Moderate": theme.AMBER}.get(q, theme.RED)
+                    c[3].markdown(f"<b style='color:{color}'>{q}</b>", unsafe_allow_html=True)
                 if c[4].button("Inspect" if sel != t["id"] else "● Selected", key=f"insp_{t['id']}_{state.epoch()}", width="stretch"):
                     st.session_state["inspect_family"] = t["id"]
                     st.rerun()
         st.write("")
-        b1, b2 = st.columns([1.2, 3])
-        b1.button("Refresh research", type="primary", on_click=_refresh, key=state.k("refresh"),
-                  help="Updates connected sources (World Bank CPI/FX; Census CBP if a key is set), keeps prior versions and shows what changed.")
+        st.button("Refresh official series", on_click=_refresh, key=state.k("refresh"), disabled=state.researching())
         for line in st.session_state.get("research_changes", []):
-            st.caption("• " + line)
-        route = research_planner.route_for(m["market"])
-        st.caption(f"Route for {route['label']}: {'; '.join(route['preferred'])}. {route['fallback']} "
-                   "Paywalled pages are never scraped; inaccessible values stay missing.")
+            st.caption(line)
 
     with right:
         with st.container(key="card_ladder"):
-            theme.card_title("Source routing", "Official first; proxies only with disclosure")
+            theme.card_title("Sources")
             for i, ((label, _), tone) in enumerate(zip(research_planner.ladder(), LADDER_TONES), 1):
                 bg, fg = theme.TONES[tone]
                 st.markdown(f"<div class='ladder' style='background:{bg};color:{fg}'><span style='font-size:12px;margin-right:10px'>{i}</span>{label}</div>",
                             unsafe_allow_html=True)
         task = next(t for t in tasks if t["id"] == sel)
         with st.container(key="card_inspector"):
-            theme.card_title("Evidence inspector", "Review the selected value and its transformations")
+            theme.card_title("Evidence")
             st.markdown(theme.pill("SELECTED", "blue"), unsafe_allow_html=True)
             recs = task["records"]
-            if len(recs) > 1:
-                labels = [r["segment"] for r in recs]
-                pick = st.selectbox("Segment record", labels, key=f"inspect_rec_{sel}_{state.epoch()}")
-                rec = recs[labels.index(pick)]
+            if not recs:
+                st.caption("No value.")
             else:
-                rec = recs[0]
-            st.markdown(f"<div style='font-size:19px;font-weight:800;margin:10px 0 4px 0'>{html.escape(rec['label'])}"
-                        f"{' — ' + html.escape(rec['segment']) if rec['segment'] != 'market' else ''}</div>", unsafe_allow_html=True)
-            comp = "Direct" if rec["geo_fit"] == "exact" and rec["method_fit"] == "direct" else "Partial"
-            rows = [("Value", fmt_value(rec)), ("Classification", EVIDENCE_CLASSES[rec["evidence_class"]]["label"]),
-                    ("Reference year", rec.get("data_year") or "n/a"), ("Geographic fit", GEO_FIT_LABEL.get(rec["geo_fit"], "n/a")),
-                    ("Transformation", " × ".join(rec["transformations"]) or "none"), ("Comparability", comp),
-                    ("Source", rec["source"]["publisher"] or "—"), ("Retrieved", rec["retrieved_at"]), ("Version", f"v{rec['version']}")]
-            st.markdown("".join(theme.kv(k, str(v)) for k, v in rows), unsafe_allow_html=True)
-            if rec["source"]["url"]:
-                st.markdown(f"[Open source link]({rec['source']['url']})")
-            tags = []
-            if rec.get("illustrative"):
-                tags.append(theme.pill("ILLUSTRATIVE", "amber"))
-            if mdl.is_stale(m, rec):
-                tags.append(theme.pill("STALE", "red"))
-            if rec["value"] is None:
-                tags.append(theme.pill("MISSING: not treated as zero", "red"))
-            elif rec["evidence_class"] in WEAK_CLASSES and rec["review_status"] != "approved":
-                tags.append(theme.pill("Requires reviewer sign-off", "amber"))
-            elif rec["review_status"] == "approved":
-                tags.append(theme.pill("Approved", "green"))
-            st.markdown(" ".join(tags), unsafe_allow_html=True)
-            if mdl.is_stale(m, rec):
-                st.caption("Collected for a different market scope. Re-research it, or confirm it still applies.")
-                st.button("Confirm still valid", key=f"conf_{rec['metric_id']}_{state.epoch()}", on_click=_confirm, args=(rec["metric_id"],))
-            if rec["value"] is not None and rec["review_status"] != "approved":
-                st.button("Approve (reviewer sign-off)", key=f"appr_{rec['metric_id']}_{state.epoch()}", on_click=_approve, args=(rec["metric_id"],))
-            if rec["value"] is not None:
-                if st.button("Explain this assumption", key=f"expl_{rec['metric_id']}_{state.epoch()}"):
-                    text, how = explain_assumption(rec, st.session_state.get("use_llm", False), st.session_state.get("llm_model", "llama3.2"))
-                    st.info(text)
-                    st.caption(how)
-            with st.expander("Import / edit this value (manual route, works without AI)"):
-                _import_form(m, rec)
+                if len(recs) > 1:
+                    labels = [r["segment"] for r in recs]
+                    pick = st.selectbox("Segment", labels, key=f"inspect_rec_{sel}_{state.epoch()}")
+                    rec = recs[labels.index(pick)]
+                else:
+                    rec = recs[0]
+                _evidence_detail(m, rec)
 
-        st.caption("AI never fills a number on its own. A candidate value is promoted only with a URL, date, unit and scope.")
+
+def _evidence_detail(m: dict, rec: dict) -> None:
+    st.markdown(f"<div style='font-size:19px;font-weight:800;margin:10px 0 4px 0'>{html.escape(rec['label'])}"
+                f"{' — ' + html.escape(rec['segment']) if rec['segment'] != 'market' else ''}</div>", unsafe_allow_html=True)
+    comp = "Direct" if rec["geo_fit"] == "exact" and rec["method_fit"] == "direct" else "Partial"
+    rows = [("Value", fmt_value(rec)), ("Classification", EVIDENCE_CLASSES[rec["evidence_class"]]["label"]),
+            ("Reference year", rec.get("data_year") or "—"), ("Geographic fit", GEO_FIT_LABEL.get(rec["geo_fit"], "—")),
+            ("Transformation", " × ".join(rec["transformations"]) or "—"), ("Comparability", comp),
+            ("Source", rec["source"]["publisher"] or "—"), ("Retrieved", rec["retrieved_at"]), ("Version", f"v{rec['version']}")]
+    st.markdown("".join(theme.kv(k, str(v)) for k, v in rows), unsafe_allow_html=True)
+    if rec["source"]["url"]:
+        st.markdown(f"[Open source link]({rec['source']['url']})")
+    tags = []
+    if rec.get("illustrative"):
+        tags.append(theme.pill("ILLUSTRATIVE", "amber"))
+    if mdl.is_stale(m, rec):
+        tags.append(theme.pill("STALE", "red"))
+    if rec["value"] is None:
+        tags.append(theme.pill("Missing", "red"))
+    elif rec["evidence_class"] in WEAK_CLASSES and rec["review_status"] != "approved":
+        tags.append(theme.pill("Needs review", "amber"))
+    elif rec["review_status"] == "approved":
+        tags.append(theme.pill("Approved", "green"))
+    st.markdown(" ".join(tags), unsafe_allow_html=True)
+    if mdl.is_stale(m, rec):
+        st.caption("Collected for a different market.")
+        st.button("Confirm still valid", key=f"conf_{rec['metric_id']}_{state.epoch()}", on_click=_confirm, args=(rec["metric_id"],),
+                  disabled=state.researching())
+    if rec["value"] is not None and rec["review_status"] != "approved":
+        st.button("Approve", key=f"appr_{rec['metric_id']}_{state.epoch()}", on_click=_approve, args=(rec["metric_id"],),
+                  disabled=state.researching())
+    if rec["value"] is not None:
+        if st.button("Explain", key=f"expl_{rec['metric_id']}_{state.epoch()}", disabled=state.researching()):
+            text, how = explain_assumption(rec, st.session_state.get("use_llm", False), st.session_state.get("llm_model", "llama3.2"))
+            st.info(text)
+            st.caption(how)
+    with st.expander("Edit value"):
+        _import_form(m, rec)
+
 
 
 def _import_form(m: dict, rec: dict) -> None:
     is_share = rec["unit"] == "share"
+    locked = state.researching()
     with st.form(f"imp_{rec['metric_id']}_{state.epoch()}"):
         default = 0.0 if rec["value"] is None else (rec["value"] * 100 if is_share else float(rec["value"]))
-        val = st.number_input("Value" + (" (percent)" if is_share else f" ({rec['unit']})"), value=float(default), format="%.4f")
+        val = st.number_input("Value" + (" (percent)" if is_share else f" ({rec['unit']})"), value=float(default), format="%.4f", disabled=locked)
         a, b = st.columns(2)
-        pub = a.text_input("Publisher", value=rec["source"]["publisher"])
-        url = b.text_input("Source URL", value=rec["source"]["url"])
+        pub = a.text_input("Publisher", value=rec["source"]["publisher"], disabled=locked)
+        url = b.text_input("Source URL", value=rec["source"]["url"], disabled=locked)
         a, b = st.columns(2)
-        year = a.number_input("Data year", min_value=1990, max_value=2100, value=int(rec.get("data_year") or m["market"]["year"]), step=1)
-        pdate = b.text_input("Publication date (YYYY-MM-DD)", value=rec.get("publication_date", ""))
+        year = a.number_input("Data year", min_value=1990, max_value=2100, value=int(rec.get("data_year") or m["market"]["year"]), step=1, disabled=locked)
+        pdate = b.text_input("Publication date (YYYY-MM-DD)", value=rec.get("publication_date", ""), disabled=locked)
         a, b = st.columns(2)
         classes = list(EVIDENCE_CLASSES)
-        cls = a.selectbox("Evidence class", classes, index=classes.index(rec["evidence_class"]), format_func=lambda x: EVIDENCE_CLASSES[x]["label"])
+        cls = a.selectbox("Evidence class", classes, index=classes.index(rec["evidence_class"]), format_func=lambda x: EVIDENCE_CLASSES[x]["label"], disabled=locked)
         fits = list(GEO_FIT_LABEL)
-        fit = b.selectbox("Geographic fit", fits, index=fits.index(rec.get("geo_fit", "exact")), format_func=lambda x: GEO_FIT_LABEL[x])
-        note = st.text_input("Extraction note / transformation", value=rec.get("extraction_note", ""))
-        if st.form_submit_button("Save to evidence registry", type="primary"):
+        fit = b.selectbox("Geographic fit", fits, index=fits.index(rec.get("geo_fit", "exact")), format_func=lambda x: GEO_FIT_LABEL[x], disabled=locked)
+        note = st.text_input("Extraction note / transformation", value=rec.get("extraction_note", ""), disabled=locked)
+        if st.form_submit_button("Save to evidence registry", type="primary", disabled=locked):
             if cls != "user_assumption" and not (url and pub):
                 st.error("A sourced value needs a publisher and URL. Choose “User assumption” if it has no source.")
             else:

@@ -36,7 +36,7 @@ def overlap_report(model: dict) -> dict:
     exclusive_ok = not overlaps and not dups
 
     universe = ov.get("parent_universe")
-    pop_ok, pop_msg = True, "No parent universe supplied. Reconciliation not run."
+    pop_ok, pop_msg = True, ""
     if universe:
         total = sum(_customers(model, s["name"]) or 0 for s in segs)
         if total > universe * 1.0001:

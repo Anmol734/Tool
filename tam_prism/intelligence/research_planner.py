@@ -16,7 +16,6 @@ def route_for(market: dict) -> dict:
 def preview_items(model: dict) -> list[dict]:
     """Panel 1: 'Research plan preview' - inputs needed for the selected method."""
     spec = calc.spec_for(model["method"])
-    route = route_for(model["market"])
     ind = model["market"].get("customer_industry") or "target"
     seg = "SMEs" if "SME" in (model["market"].get("segment_label") or "") else "customers"
     items = []
@@ -25,8 +24,6 @@ def preview_items(model: dict) -> list[dict]:
         if t["key"] == "eligible_customers":
             title = f"Eligible {ind.lower()} {seg}"
         hint = t["source_hint"]
-        if t["key"] == "eligible_customers" and route["label"] == "United States":
-            hint = "Government business counts (Census CBP)"
         items.append({"title": title, "hint": hint})
     items.append({"title": "FX & inflation", "hint": "Official dated series"})
     return items
@@ -41,8 +38,8 @@ def build_plan(model: dict) -> list[dict]:
     for t in calc.active_terms(spec, model):
         recs = [model["evidence"][calc.metric_id(t["key"], u)] for u in units if calc.metric_id(t["key"], u) in model["evidence"]]
         best = t["source_hint"]
-        if t["key"] == "eligible_customers" and route["label"] == "United States":
-            best = "US Census CBP"
+        if t["key"] == "eligible_customers" and route.get("preferred"):
+            best = route["preferred"][0]
         tasks.append({"id": t["key"], "title": t["family"], "best_source": best, "records": recs})
     infl = [model["evidence"][calc.metric_id("inflation", calc.MARKET_UNIT)]]
     fx = [model["evidence"][calc.metric_id("fx", calc.MARKET_UNIT)]]

@@ -3,26 +3,28 @@
     "label": "Bottom-up",
     "short": "Customer × spend",
     "color": "teal",
-    "formula_version": "1.0",
+    "formula_version": "1.1",
     "aggregation": "segments",
-    "best_fit": "B2B services, account-based markets",
-    "warning": "Penetration belongs only if the market is explicitly limited to users/adopters.",
+    "standard": "Industry build-up: for each mutually exclusive segment, eligible customers × (optional) penetration × average annual revenue per customer; sum the segments. Same identity used in consulting build-ups and B2B account-based sizing.",
+    "best_fit": "B2B services and account-based markets with countable buyers",
+    "warning": "Apply penetration only when the customer count is the eligible universe, not already the buyer set. Segments must not double-count the same customer.",
     "terms": [
-      {"key": "eligible_customers", "label": "Customers", "long": "eligible customers", "unit": "establishments", "kind": "count", "scenario_key": "customers", "scenario_label": "Eligible customers", "source_hint": "Government business counts", "family": "Eligible businesses"},
-      {"key": "penetration", "label": "Penetration", "long": "penetration", "unit": "share", "kind": "share", "cap": 1.0, "optional": true, "scenario_key": "penetration", "scenario_label": "Penetration", "source_hint": "Survey / explicit assumption", "family": "Outsourcing penetration"},
-      {"key": "annual_spend", "label": "Spend", "long": "annual spend", "unit": "USD/customer/year", "kind": "money", "monetary": true, "scenario_key": "spend", "scenario_label": "Annual spend uplift", "source_hint": "Industry benchmark / proxy", "family": "Annual spend / customer"}
+      {"key": "eligible_customers", "label": "Customers", "long": "eligible customers", "unit": "establishments", "kind": "count", "scenario_key": "customers", "scenario_label": "Eligible customers", "source_hint": "Official business / establishment counts", "family": "Eligible businesses"},
+      {"key": "penetration", "label": "Penetration", "long": "penetration", "unit": "share", "kind": "share", "cap": 1.0, "optional": true, "scenario_key": "penetration", "scenario_label": "Penetration", "source_hint": "Adoption survey / disclosed assumption", "family": "Outsourcing penetration"},
+      {"key": "annual_spend", "label": "Spend", "long": "annual spend", "unit": "USD/customer/year", "kind": "money", "monetary": true, "scenario_key": "spend", "scenario_label": "Annual spend uplift", "source_hint": "ARPU / contract benchmarks", "family": "Annual spend / customer"}
     ]
   },
   "top_down": {
     "label": "Top-down",
     "short": "Expenditure × share",
     "color": "blue",
-    "formula_version": "1.0",
+    "formula_version": "1.1",
     "aggregation": "single",
-    "best_fit": "Markets with reliable expenditure totals",
-    "warning": "Every allocation factor must be sourced or disclosed.",
+    "standard": "Industry top-down cascade: relevant expenditure × service-category share × geography share. Same allocation used when a published spend pool is filtered down to the offer and place.",
+    "best_fit": "Markets with a credible published expenditure or spend pool",
+    "warning": "Every share must be sourced. Shares above 1 are rejected. Do not treat an unrelated GDP or CPI series as the expenditure pool.",
     "terms": [
-      {"key": "relevant_expenditure", "label": "Expenditure", "long": "relevant expenditure", "unit": "USD/year", "kind": "money", "monetary": true, "scenario_key": "expenditure", "scenario_label": "Expenditure uplift", "source_hint": "Official expenditure totals", "family": "Relevant expenditure"},
+      {"key": "relevant_expenditure", "label": "Expenditure", "long": "relevant expenditure", "unit": "USD/year", "kind": "money", "monetary": true, "scenario_key": "expenditure", "scenario_label": "Expenditure uplift", "source_hint": "Official or industry expenditure totals", "family": "Relevant expenditure"},
       {"key": "category_share", "label": "Category share", "long": "service-category share", "unit": "share", "kind": "share", "cap": 1.0, "scenario_key": "category_share", "scenario_label": "Category share", "source_hint": "Industry survey / input-output tables", "family": "Service-category share"},
       {"key": "geography_share", "label": "Geography share", "long": "geography share", "unit": "share", "kind": "share", "cap": 1.0, "scenario_key": "geography_share", "scenario_label": "Geography share", "source_hint": "Official regional statistics", "family": "Geography share"}
     ]
@@ -31,10 +33,11 @@
     "label": "Volume-based",
     "short": "Units × price",
     "color": "purple",
-    "formula_version": "1.0",
+    "formula_version": "1.1",
     "aggregation": "segments",
-    "best_fit": "Recruitment, logistics, transactions, capacity services",
-    "warning": "Volume and price must use the same service unit and period.",
+    "standard": "Volume identity: addressable units per year × revenue per unit, summed across mutually exclusive segments. Standard for transactions, logistics, recruitment, and capacity markets.",
+    "best_fit": "Transaction, logistics, recruitment, and capacity services",
+    "warning": "Volume and price must use the same service unit and the same annual period.",
     "terms": [
       {"key": "addressable_volume", "label": "Volume", "long": "addressable volume", "unit": "units/year", "kind": "count", "scenario_key": "volume", "scenario_label": "Addressable volume", "source_hint": "Operational / regulator statistics", "family": "Addressable volume"},
       {"key": "revenue_per_unit", "label": "Price", "long": "revenue per unit", "unit": "USD/unit", "kind": "money", "monetary": true, "scenario_key": "rev_unit", "scenario_label": "Revenue-per-unit uplift", "source_hint": "Price lists / benchmarks", "family": "Revenue per unit"}

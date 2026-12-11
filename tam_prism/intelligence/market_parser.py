@@ -43,7 +43,7 @@ def parse_brief(text: str, use_llm: bool = False, model_name: str = "llama3.2") 
             break
     if not out["country"]:
         for cname in geos["countries"]:
-            if re.search(rf"\b{re.escape(cname.lower())}\b", t) or (cname == "United States" and re.search(r"\b(usa|u\.s\.|u\.s)\b", t)):
+            if re.search(rf"\b{re.escape(cname.lower())}\b", t):
                 out["country"] = cname
                 break
     if out["country"]:

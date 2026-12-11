@@ -39,9 +39,10 @@ def formula_text(spec: dict, model: dict) -> str:
     """Generated from the spec - the single source of truth for the formula."""
     terms = " × ".join(t["long"] for t in active_terms(spec, model))
     boundary = model["market"].get("boundary", "TAM")
-    if spec["aggregation"] == "segments":
-        return f"{boundary} = Σ ({terms})"
-    return f"{boundary} = {terms}"
+    base = f"Σ ({terms})" if spec["aggregation"] == "segments" else terms
+    if boundary == "SOM":
+        return f"SOM = ({base}) × obtainable share"
+    return f"{boundary} = {base}"
 
 
 def effective_inflation(model: dict, scenario: dict) -> float | None:
@@ -74,9 +75,12 @@ def calculate(model: dict, scenario: dict, method_id: str | None = None) -> dict
     spec = spec_for(method_id)
     terms = active_terms(spec, model)
     year = int(model["market"]["year"])
+    boundary = model["market"].get("boundary", "TAM")
     infl = effective_inflation(model, scenario)
     fx = fx_rate(model)
     adj = scenario.get("adj", {})
+    share_rec = model["evidence"].get(metric_id("obtainable_share", MARKET_UNIT)) if boundary == "SOM" else None
+    share = None if share_rec is None or share_rec.get("value") is None else min(1.0, max(0.0, float(share_rec["value"])))
     rows, missing, inflated, fx_used = [], [], 0, False
 
     for unit in units_for(spec, model):
@@ -108,6 +112,12 @@ def calculate(model: dict, scenario: dict, method_id: str | None = None) -> dict
                 adjusted = min(adjusted, float(t["cap"]))
             vals[t["key"]] = {"raw": raw, "adjusted": adjusted, "factor": factor}
             res *= adjusted
+        if boundary == "SOM" and not row_missing:
+            if share is None:
+                row_missing.append("Obtainable share [market]")
+            else:
+                vals["obtainable_share"] = {"raw": share, "adjusted": share, "factor": 1.0}
+                res *= share
         if row_missing:
             missing.extend(row_missing)
             rows.append({"unit": unit, "terms": vals, "result": None})
@@ -115,7 +125,12 @@ def calculate(model: dict, scenario: dict, method_id: str | None = None) -> dict
             rows.append({"unit": unit, "terms": vals, "result": res})
 
     total = None if missing or any(r["result"] is None for r in rows) else sum(r["result"] for r in rows)
-    notes = ["Original units preserved", "Annualization explicit: every input is per year"]
+    notes = []
+    if spec.get("standard"):
+        notes.append(spec["standard"])
+    notes += ["Original units preserved", "Annualization explicit: every input is per year"]
+    if boundary == "SOM" and share is not None:
+        notes.append(f"SOM = sized market × obtainable share ({share:.0%}). The share is a saved input.")
     if inflated:
         notes.append(f"{inflated} monetary input(s) restated to {year} at {infl:.1%} inflation")
     if fx_used:

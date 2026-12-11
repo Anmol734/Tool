@@ -20,10 +20,10 @@ PILL_TONE = {"Verified": "green", "PASS": "green", "Pass": "green", "Proxy": "am
 
 STEPS = ["Market Explorer", "AI Research", "Segmentation", "Calculation", "Scenarios", "Validation", "Executive Insights"]
 SUBTITLES = [
-    "Define the market boundary before any calculation begins.",
-    "Find, extract, classify and verify evidence—without letting AI do the arithmetic.",
+    "Define the market. Research fills every later step from Claude's industry research.",
+    "Claude's research is parsed into the inputs. Every later step uses those values.",
     "Build mutually exclusive customer groups and expose overlap risk.",
-    "Reproducible formulas, units and transformations—separate from AI narration.",
+    "Standard sizing formulas, calculated in Python from the saved inputs.",
     "Stress-test assumptions and compare them with independent market evidence.",
     "Explain evidence quality, exceptions and calculation lineage before release.",
     "Communicate the answer in 30 seconds, with drill-down for every number.",
@@ -46,12 +46,16 @@ def css(active_step: int) -> None:
     st.markdown(f"""<style>
 html, body, [class*="stApp"] {{ font-family: 'Segoe UI', 'Inter', system-ui, sans-serif; color:{INK}; }}
 .stApp {{ background:{CANVAS}; }}
-#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {{ visibility:hidden; }}
+#MainMenu, footer, [data-testid="stDecoration"], [data-testid="stToolbarActions"],
+[data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapseButton"] {{ visibility:hidden; }}
 header[data-testid="stHeader"] {{ background:transparent; height:2.2rem; }}
 .block-container {{ padding-top:1.2rem; max-width:1480px; }}
 
-/* ---------- sidebar ---------- */
-section[data-testid="stSidebar"] {{ background:{NAVY}; min-width:262px; max-width:262px; }}
+/* ---------- sidebar stays on screen. Collapse used to translate the rail off-canvas,
+   and the control that brings it back was hidden with the toolbar. ---------- */
+section[data-testid="stSidebar"] {{ background:{NAVY}; min-width:262px !important; max-width:262px !important;
+  width:262px !important; transform:none !important; visibility:visible !important; }}
 section[data-testid="stSidebar"] > div {{ padding-top:0.6rem; }}
 section[data-testid="stSidebar"] * {{ color:#C9D4E5; }}
 .brand {{ font-size:27px; font-weight:800; color:#fff !important; letter-spacing:.5px; margin:6px 0 0 6px; }}
@@ -80,11 +84,11 @@ section[data-testid="stSidebar"] * {{ color:#C9D4E5; }}
 [class*="st-key-card_"] {{ background:#fff; border:1px solid {LINE}; border-radius:20px; padding:20px 22px 18px 22px; }}
 [class*="st-key-card_"] [class*="st-key-card_"] {{ background:#fff; }}
 [class*="st-key-row_"] {{ background:#FAFBFD; border:1px solid #E6ECF2; border-radius:14px; padding:10px 14px; margin-bottom:8px; }}
-.card-title {{ font-size:23px; font-weight:800; color:{INK}; margin:0; }}
+.card-title {{ font-size:23px; font-weight:800; color:{INK}; margin:0 0 14px 0; }}
 .card-sub {{ font-size:13.5px; color:{MUTED}; margin:2px 0 12px 0; }}
 .pill {{ display:inline-block; padding:5px 13px; border-radius:999px; font-size:12px; font-weight:800; letter-spacing:.3px; white-space:nowrap; }}
-.kv {{ display:flex; justify-content:space-between; padding:9px 0; font-size:14px; color:{MUTED}; }}
-.kv b {{ font-weight:800; }}
+.kv {{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:9px 0; font-size:14px; color:{MUTED}; }}
+.kv b {{ font-weight:800; text-align:right; max-width:62%; }}
 .sm {{ font-size:12.5px; color:{MUTED}; }}
 .rowtitle {{ font-weight:800; font-size:15.5px; color:{INK}; }}
 .th {{ font-size:12.5px; font-weight:800; color:{MUTED}; }}
@@ -132,8 +136,7 @@ button[kind="primary"]:disabled {{ background:#B7DCD7 !important; color:#fff !im
 
 
 def header(step: int) -> None:
-    st.markdown(f"""<div><span class='proto'>ILLUSTRATIVE PROTOTYPE</span>
-<div class='page-title'>{TITLES[step - 1]}</div><div class='page-sub'>{SUBTITLES[step - 1]}</div></div><hr class='hr'>""",
+    st.markdown(f"""<div class='page-title'>{TITLES[step - 1]}</div><hr class='hr'>""",
                 unsafe_allow_html=True)
 
 
@@ -147,13 +150,13 @@ def kv(label: str, value: str, tone: str | None = None) -> str:
     return f"<div class='kv'><span>{html.escape(label)}</span><b style='color:{color}'>{html.escape(str(value))}</b></div>"
 
 
-def nav_footer(step: int, model: dict) -> None:
+def nav_footer(step: int, model: dict, locked: bool = False) -> None:
     """Back / Next buttons keep the guided journey explicit."""
     st.write("")
     c1, c2, c3 = st.columns([1, 3, 2])
-    if step > 1 and c1.button("← Back", key=f"back_{step}"):
+    if step > 1 and c1.button("← Back", key=f"back_{step}", disabled=locked):
         go(step - 1)
-    if step < 7 and c3.button(f"Next: {STEPS[step]} →", key=f"next_{step}", type="primary"):
+    if step < 7 and c3.button(f"Next: {STEPS[step]} →", key=f"next_{step}", type="primary", disabled=locked):
         go(step + 1)
 
 

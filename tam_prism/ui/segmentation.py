@@ -60,16 +60,14 @@ def render(m: dict) -> None:
     spec = calc.spec_for(m["method"])
     if spec["aggregation"] != "segments":
         with st.container(key="card_noseg"):
-            theme.card_title("Segmentation not used by this method",
-                             f"{spec['label']} sizes the market from a single expenditure pool, so there are no customer segments to build.")
-            st.info("Switch to Bottom-up or Volume-based in the Calculation step to size the market segment by segment.")
+            theme.card_title(f"{spec['label']} has no segments")
         return
 
     terms = calc.active_terms(spec, m)
     left, right = st.columns([1.75, 1], gap="medium")
 
     with left, st.container(key="card_builder"):
-        theme.card_title("Segment builder", "Segment-level inputs improve accuracy and make drivers visible")
+        theme.card_title("Segments")
         widths = [2.4] + [1.1] * len(terms) + [1.0, 0.6]
         h = st.columns(widths)
         h[0].markdown("<span class='th'>Segment</span>", unsafe_allow_html=True)
@@ -77,7 +75,7 @@ def render(m: dict) -> None:
             h[i].markdown(f"<span class='th'>{HEAD.get(t['key'], t['label'])}</span>", unsafe_allow_html=True)
         h[len(terms) + 1].markdown("<span class='th'>Evidence</span>", unsafe_allow_html=True)
         if not m["segments"]:
-            st.markdown("<div class='note sm'>No segments yet. Add at least one mutually exclusive customer group below.</div>", unsafe_allow_html=True)
+            st.markdown("<div class='note sm'>No segments.</div>", unsafe_allow_html=True)
         for idx, s in enumerate(m["segments"]):
             with st.container(key=f"row_seg_{idx}"):
                 c = st.columns(widths, vertical_alignment="center")
@@ -95,12 +93,12 @@ def render(m: dict) -> None:
         with st.container(key="addseg_box"):
             st.markdown("<div style='color:#0E9A8C;font-weight:800;font-size:18px'>+ Add a customer segment</div>", unsafe_allow_html=True)
             a, b, c3, d = st.columns([1.5, 1.2, 1.3, 1.25], vertical_alignment="bottom")
-            a.text_input("Segment name", key=state.k("as_name"), placeholder="Enter value")
+            a.text_input("Segment name", key=state.k("as_name"))
             b.number_input(HEAD.get(terms[0]["key"], terms[0]["label"]), key=state.k("as_pop"), min_value=0.0, step=1.0, format="%.0f")
             money_term = next((t for t in terms if t.get("monetary")), terms[-1])
             c3.text_input("Spend unit", value=money_term["unit"], disabled=True, key=state.k("as_unit"))
             d.button("Add segment", type="primary", on_click=_add_segment, key=state.k("as_btn"), width="stretch")
-            with st.expander("Optional drivers (leave 0 to keep them missing)"):
+            with st.expander("Drivers"):
                 a, b, c3, d = st.columns(4)
                 if any(t["key"] == "penetration" for t in terms):
                     a.number_input("Penetration (%)", key=state.k("as_pen"), min_value=0.0, max_value=100.0, step=1.0)
@@ -109,15 +107,14 @@ def render(m: dict) -> None:
                 d.number_input("Size band max", key=state.k("as_hi"), min_value=0, step=1)
             if st.session_state.get("seg_error"):
                 st.error(st.session_state["seg_error"])
-            st.caption("Values you type here are labelled “User assumption” until you replace them with a sourced value in AI Research.")
 
-        with st.expander("Edit segment drivers in a table (edits become labelled user overrides)"):
+        with st.expander("Edit segments"):
             _editor(m, terms)
 
     rep = seg_rules.overlap_report(m)
     with right:
         with st.container(key="card_overlap"):
-            theme.card_title("Overlap monitor", "Aggregation is blocked when double counting is material")
+            theme.card_title("Overlap")
             tone = {"LOW RISK": "green", "MEDIUM RISK": "amber", "HIGH RISK": "red"}[rep["risk"]]
             st.markdown(theme.pill(rep["risk"], tone), unsafe_allow_html=True)
             rows = [("Definitions exclusive", "Pass" if rep["exclusive_ok"] else "Fail", "green" if rep["exclusive_ok"] else "red"),
@@ -129,7 +126,8 @@ def render(m: dict) -> None:
                 st.error(f"Bands overlap: {a} and {b}. A customer could be counted twice.")
             for d in rep["duplicates"]:
                 st.error(f"Duplicate segment name: {d}")
-            st.caption(rep["population_msg"])
+            if rep["population_msg"]:
+                st.caption(rep["population_msg"])
             with st.expander("Overlap settings"):
                 ov = m["overlap"]
                 st.number_input("Possible cross-membership (%)", value=float(ov.get("cross_membership_pct", 0.0)), min_value=0.0, max_value=100.0,
@@ -137,17 +135,16 @@ def render(m: dict) -> None:
                 st.number_input("Immaterial threshold (%)", value=float(ov.get("threshold_pct", 3.0)), min_value=0.0, max_value=100.0, step=0.5,
                                 key=state.k("ov_thr"), on_change=_save_overlap)
                 st.number_input("Parent universe (total eligible, optional)", value=float(ov.get("parent_universe") or 0), min_value=0.0, step=1.0,
-                                format="%.0f", key=state.k("ov_uni"), on_change=_save_overlap, help="Segment totals are reconciled against this.")
-                st.text_input("Deduplication rule (needed if cross-membership exceeds the threshold)", value=ov.get("dedup_rule", ""),
+                                format="%.0f", key=state.k("ov_uni"), on_change=_save_overlap)
+                st.text_input("Deduplication rule", value=ov.get("dedup_rule", ""),
                               key=state.k("ov_rule"), on_change=_save_overlap)
 
         with st.container(key="card_contrib"):
-            theme.card_title("Contribution preview", "Share of base TAM by segment")
+            theme.card_title("Contribution")
             res = calc.calculate(m, m["scenarios"]["Base"])
             contrib = seg_rules.contributions(res)
-            if res["total"] is None:
-                st.markdown("<div class='note sm'>Complete every segment input to preview contribution. Missing values are never treated as zero.<br>"
-                            + html.escape("; ".join(res["missing"][:4])) + "</div>", unsafe_allow_html=True)
+            if res["total"] is None and res["missing"]:
+                st.caption("; ".join(res["missing"][:4]))
             else:
                 fig = go.Figure(go.Pie(labels=[c["unit"] for c in contrib], values=[c["value"] for c in contrib], hole=0.62, sort=False,
                                        marker=dict(colors=PALETTE[:len(contrib)]), textinfo="none",

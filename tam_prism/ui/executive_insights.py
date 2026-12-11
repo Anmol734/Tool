@@ -51,13 +51,13 @@ def render(m: dict) -> None:
                     f"<div class='card-sub'>Base year {m['market']['year']} • {m['market']['currency']} • {p['method_label']}"
                     f"{' • ILLUSTRATIVE DATA' if p['illustrative'] else ''}</div>", unsafe_allow_html=True)
         if p["base"] is None:
-            st.error("No headline yet: " + "; ".join(p["missing"][:4]) + ". Complete the inputs in earlier steps. Missing is never treated as zero.")
+            st.error("; ".join(p["missing"][:4]))
         k = st.columns(4)
         bench = p["benchmark"]
         cards = [("BASE TAM", money(p["base"]), theme.TEAL, ""),
                  ("LOW–HIGH", f"{money(p['low'])}–{money(p['high'])}", theme.PURPLE, ""),
-                 ("INDUSTRY BENCHMARK", money(bench["value"]) if bench["value"] is not None else "Unavailable", theme.AMBER,
-                  bench["comparability"].title() if bench["value"] is not None else "no sourced value"),
+                 ("INDUSTRY BENCHMARK", money(bench["value"]) if bench["value"] is not None else "—", theme.AMBER,
+                  bench["comparability"].title() if bench["value"] is not None else ""),
                  ("EVIDENCE QUALITY", f"{p['evidence_quality']['overall']} / 100", theme.GREEN, "")]
         for col, (label, val, color, sub) in zip(k, cards):
             col.markdown(f"<div class='kpi-w'><div class='sm' style='font-weight:800;letter-spacing:.5px'>{label}</div>"
@@ -98,7 +98,7 @@ def render(m: dict) -> None:
             st.success(f"Published v{pub['version']} • checksum {pub['checksum']} • {pub['published_at']}")
 
         locked = not m.get("published")
-        c1, c2, c3, c4 = st.columns([1.2, 1.4, 1.2, 2.2], vertical_alignment="center")
+        c1, c2, c3 = st.columns(3, vertical_alignment="center")
         pdf = executive_brief.brief_pdf(m, p) if not locked else None
         with c1, st.container(key="exp_primary"):
             if pdf:
@@ -112,13 +112,10 @@ def render(m: dict) -> None:
         with c3, st.container(key="exp_reg"):
             st.download_button("Open source register", export_ledger.to_csv_bytes(export_ledger.source_register_df(m), p["illustrative"]) if not locked else "",
                                "tam_prism_source_register.csv", "text/csv", disabled=locked, key=state.k("dl_reg"))
-        c4.markdown("<div class='good'><b style='color:#2E9E5B'>Key promise</b><br>Every KPI links back to inputs, formula and source.</div>",
-                    unsafe_allow_html=True)
-
-    with st.expander("Drill down: source register (every input, its source and its label)"):
+    with st.expander("Source register"):
         st.dataframe(export_ledger.source_register_df(m)[["label", "segment", "value", "unit", "data_year", "publisher", "url", "evidence_class",
                                                           "geo_fit", "review_status", "illustrative"]], hide_index=True, width="stretch")
-    with st.expander("Draft executive narrative (optional AI, generated only from the structured result)"):
+    with st.expander("Narrative"):
         if st.button("Draft narrative", key=state.k("narr")):
             text, how = narrative(p, st.session_state.get("use_llm", False), st.session_state.get("llm_model", "llama3.2"))
             st.write(text)

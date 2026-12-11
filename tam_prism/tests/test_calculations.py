@@ -73,6 +73,19 @@ def test_independent_recomputation_matches():
     assert abs(validation.recompute_from_ledger(validation.ledger_rows(r)) - r["total"]) < 1e-6
 
 
+def test_som_multiplies_by_saved_obtainable_share():
+    m = demo()
+    core = calc.calculate(m, m["scenarios"]["Base"])["total"]
+    m["market"]["boundary"] = "SOM"
+    mdl.ensure_slots(m)
+    assert calc.calculate(m, m["scenarios"]["Base"])["total"] is None
+    m["evidence"]["obtainable_share|market"]["value"] = 0.10
+    r = calc.calculate(m, m["scenarios"]["Base"])
+    assert abs(r["total"] - core * 0.10) < 1e-6
+    assert r["formula"].startswith("SOM =") and "obtainable share" in r["formula"]
+    assert abs(validation.recompute_from_ledger(validation.ledger_rows(r)) - r["total"]) < 1e-6
+
+
 def test_top_down_and_volume_methods_run():
     m = mdl.new_model()
     m["market"].update(service="X", customer_industry="Y", segment_label="Z")

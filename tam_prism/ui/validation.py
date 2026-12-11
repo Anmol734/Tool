@@ -48,7 +48,7 @@ def render(m: dict) -> None:
     left, right = st.columns([1.75, 1], gap="medium")
 
     with left, st.container(key="card_health"):
-        theme.card_title("Model health", "Rule-based checks with blocking and non-blocking severity")
+        theme.card_title("Checks")
         tone = "green" if score["overall"] >= 70 else "amber" if score["overall"] >= 50 else "red"
         overall_txt = str(score["overall"]) + " / 100"
         color = theme.GREEN if tone == "green" else theme.AMBER
@@ -60,11 +60,10 @@ def render(m: dict) -> None:
                 a.markdown(f"<div class='rowtitle'>{html.escape(f['title'])}</div><div class='sm'>{html.escape(f['detail'])}</div>", unsafe_allow_html=True)
                 tone = {"PASS": "green", "REVIEW": "amber", "BLOCKER": "red"}[f["severity"]]
                 b.markdown(f"<div style='text-align:right'>{theme.pill(f['severity'], tone)}</div>", unsafe_allow_html=True)
-        st.caption("The score summarises four visible components. It is an evidence-quality triage aid, not the probability that the TAM is correct.")
 
     with right:
         with st.container(key="card_eq"):
-            theme.card_title("Evidence quality", "Score components remain visible; not a false probability")
+            theme.card_title("Evidence quality")
             names = {"source_quality": "Source quality", "geographic_relevance": "Geographic relevance", "recency": "Recency", "method_fit": "Method fit"}
             for k, label in names.items():
                 v = score["components"][k]
@@ -72,7 +71,7 @@ def render(m: dict) -> None:
                             f"<div class='bar-wrap' style='height:12px'><div class='bar' style='height:12px;width:{max(v, 1)}%;background:{_bar_color(v)}'></div></div>"
                             f"<b style='width:30px;text-align:right;font-size:13px'>{v}</b></div>", unsafe_allow_html=True)
         with st.container(key="card_gate"):
-            theme.card_title("Release gate", "A result cannot be published with unresolved blockers")
+            theme.card_title("Release")
             nb, nr = len(gate["blockers"]), len(gate["pending"])
             st.markdown(theme.pill(f"{nr} REVIEWS", "amber" if nr else "green") + " " + theme.pill(f"{nb} BLOCKERS", "red" if nb else "green"),
                         unsafe_allow_html=True)
@@ -94,7 +93,7 @@ def render(m: dict) -> None:
             st.markdown(f"<div style='margin-top:10px'>{theme.pill(gate['status'], status_tone)}</div>", unsafe_allow_html=True)
             st.write("")
             st.button("Publish this version", type="primary", disabled=not gate["can_publish"], on_click=_publish, key=state.k("publish"),
-                      help="Blockers prevent publication; reviews need acknowledgement.")
+                      )
             if st.session_state.get("publish_msg"):
                 st.caption(st.session_state["publish_msg"])
             runs = evidence_registry.list_runs(3)
