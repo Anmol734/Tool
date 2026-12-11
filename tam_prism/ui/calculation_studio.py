@@ -8,7 +8,7 @@ import streamlit as st
 from domain import calculations as calc
 from domain import config
 from domain import validation as rules
-from . import state, theme
+from . import sensitivity_panel, state, theme
 
 COLOR = {"teal": "teal", "blue": "blue", "purple": "purple"}
 
@@ -115,6 +115,10 @@ def render(m: dict) -> None:
                      else ("UNAVAILABLE", "gray") if "unavailable" in findings["benchmark"]["detail"] else _check_pill(findings, "benchmark"))]
             for label, (txt, tone) in rows:
                 st.markdown(f"<div class='kv' style='align-items:center'><span>{label}</span>{theme.pill(txt, tone)}</div>", unsafe_allow_html=True)
+
+    st.write("")
+    with st.container(key="card_sensitivity"):
+        sensitivity_panel.render(m, key_prefix="calc_sens")
 
 
 def _toggle_pen() -> None:

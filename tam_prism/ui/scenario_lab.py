@@ -4,17 +4,15 @@ from __future__ import annotations
 import copy
 import html
 
-import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from domain import calculations as calc
-from domain import scenarios, sensitivity
+from domain import scenarios
 
-from . import state, theme
+from . import sensitivity_panel, state, theme
 
 money = calc.money
-BAR_COLORS = [theme.TEAL, theme.BLUE, theme.PURPLE, theme.AMBER, "#D94B8B"]
 
 
 def _ver() -> int:
@@ -154,19 +152,10 @@ def render(m: dict) -> None:
                     st.button("Use sourced inflation value", key=_key(f"rinf_{scen}"), on_click=_reset_infl, args=(scen,))
             fx = m["evidence"].get(calc.metric_id("fx", calc.MARKET_UNIT))
             st.markdown(theme.kv("FX rate date", fx["retrieved_at"] if fx and fx["value"] is not None else "missing"), unsafe_allow_html=True)
-        with st.container(key="card_sens"):
-            theme.card_title("Sensitivity")
-            sens = sensitivity.one_way(m)
-            for i, s in enumerate(sens):
-                col = BAR_COLORS[i % len(BAR_COLORS)]
-                st.markdown(f"<div class='sm' style='margin-top:6px'>{html.escape(s['driver'])} <span style='float:right'>tested {html.escape(s['range'])}</span></div>"
-                            f"<div style='display:flex;align-items:center;gap:8px'><div class='bar-wrap'><div class='bar' style='width:{max(s['index'], 2)}%;background:{col}'></div></div>"
-                            f"<b style='width:34px;text-align:right;font-size:13px'>{s['index']}</b></div>", unsafe_allow_html=True)
-            if sens:
-                with st.expander("Table"):
-                    st.dataframe(pd.DataFrame([{"Driver": s["driver"], "Tested range": s["range"], "TAM at low": money(s["low"]),
-                                                "TAM at high": money(s["high"]), "Swing": money(s["swing"]), "Index": s["index"]} for s in sens]),
-                                 hide_index=True, width="stretch")
+
+    st.write("")
+    with st.container(key="card_sens"):
+        sensitivity_panel.render(m, key_prefix="scen_sens")
 
 
 def _driver_name(m: dict, key: str) -> str:
